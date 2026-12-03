@@ -63,7 +63,7 @@ internal abstract class CpuDetectorBase : ICpuDetector
          || value.StartsWith("To Be Filled By O.E.M.", StringComparison.OrdinalIgnoreCase))
             return false;
 
-        return false;
+        return true;
     }
 
     private static bool IsValidFrequency(long? value)
