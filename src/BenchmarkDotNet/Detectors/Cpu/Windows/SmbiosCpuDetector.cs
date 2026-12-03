@@ -19,7 +19,6 @@ internal class SmbiosCpuDetector : ICpuDetector
     }
 
     [SupportedOSPlatform("windows6.1")]
-    [SupportedOSPlatform("linux")]
     public CpuInfo? Detect()
     {
         if (!IsApplicable())

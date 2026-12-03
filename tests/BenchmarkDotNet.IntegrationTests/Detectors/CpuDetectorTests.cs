@@ -12,51 +12,57 @@ public class CpuDetectorTests(ITestOutputHelper Output)
     [Fact]
     public void DetectCpuInfo()
     {
+        // Act
+        CpuInfo? cpuInfo = CpuDetector.Cpu;
+
+        // Assert
+        cpuInfo.Should().NotBeNull();
+        cpuInfo.ToFullBrandName().Should().NotBe("Unknown processor");
+
+        Output.WriteLine(cpuInfo.ToFullBrandName());
+        if (cpuInfo.MaxFrequencyHz == null || cpuInfo.NominalFrequencyHz == null)
+            return;
+
+        Output.WriteLine($"MaxFrequencyHz: {cpuInfo.MaxFrequencyHz}");
+        Output.WriteLine($"NominalFrequencyHz: {cpuInfo.NominalFrequencyHz}");
+
+        // On Windows, CPU frequency that are returned by CIM/registory value has slightly different.
+        // https://github.com/dotnet/BenchmarkDotNet/issues/859#issuecomment-4414842406
+        // On Linux, There is issue wrong CPU frequency is returned on some CPU.
+        // https://github.com/dotnet/BenchmarkDotNet/pull/3131#issuecomment-4455965694
+        if (!OsDetector.IsWindows() && !OsDetector.IsLinux())
         {
-            // Act
-            CpuInfo? cpuInfo = (new SmbiosCpuDetector).Detect();
-
-            // Assert
-            cpuInfo.Should().NotBeNull();
-            cpuInfo.ToFullBrandName().Should().NotBe("Unknown processor");
-
-            Output.WriteLine($"FullBrandName: {cpuInfo.ToFullBrandName()}");
-            Output.WriteLine($"ProcessorName: {cpuInfo.ProcessorName}");
-            Output.WriteLine($"MaxFrequencyHz: {cpuInfo.MaxFrequencyHz}");
-            Output.WriteLine($"NominalFrequencyHz: {cpuInfo.NominalFrequencyHz}");
-
-            if (cpuInfo.MaxFrequencyHz == null || cpuInfo.NominalFrequencyHz == null)
-                return;
-
-            // On Linux, There is issue wrong CPU frequency is returned on some CPU.
-            // https://github.com/dotnet/BenchmarkDotNet/pull/3131#issuecomment-4455965694
-            if (!OsDetector.IsLinux())
-            {
-                cpuInfo.MaxFrequencyHz.Should().BeGreaterThanOrEqualTo(cpuInfo.NominalFrequencyHz.Value);
-            }
+            cpuInfo.MaxFrequencyHz.Should().BeGreaterThanOrEqualTo(cpuInfo.NominalFrequencyHz.Value);
         }
-        {
-            // Act
-            CpuInfo? cpuInfo = CpuDetector.Cpu;
+    }
 
-            // Assert
-            cpuInfo.Should().NotBeNull();
-            cpuInfo.ToFullBrandName().Should().NotBe("Unknown processor");
+    [FactEnvSpecific(EnvRequirement.WindowsOnly)]
+    public void DetectCpuInfoOnWindowsAndCompareValues()
+    {
+        if (!OsDetector.IsWindows7OrLater())
+            return;
 
-            Output.WriteLine($"FullBrandName: {cpuInfo.ToFullBrandName()}");
-            Output.WriteLine($"ProcessorName: {cpuInfo.ProcessorName}");
-            Output.WriteLine($"MaxFrequencyHz: {cpuInfo.MaxFrequencyHz}");
-            Output.WriteLine($"NominalFrequencyHz: {cpuInfo.NominalFrequencyHz}");
+        // Act
+        CpuInfo? cpuInfo1 = new DefaultCpuDetector().Detect();
+        CpuInfo? cpuInfo2 = new PowershellWmiCpuDetector().Detect();
 
-            if (cpuInfo.MaxFrequencyHz == null || cpuInfo.NominalFrequencyHz == null)
-                return;
+        // Assert
+        cpuInfo1.Should().NotBeNull();
+        cpuInfo2.Should().NotBeNull();
 
-            // On Linux, There is issue wrong CPU frequency is returned on some CPU.
-            // https://github.com/dotnet/BenchmarkDotNet/pull/3131#issuecomment-4455965694
-            if (!OsDetector.IsLinux())
+        cpuInfo1.Should().BeEquivalentTo(cpuInfo2, options => options
+            .Using<long?>(ctx =>
             {
-                cpuInfo.MaxFrequencyHz.Should().BeGreaterThanOrEqualTo(cpuInfo.NominalFrequencyHz.Value);
-            }
-        }
+                if (ctx.Expectation is null)
+                {
+                    ctx.Subject.Should().BeNull();
+                    return;
+                }
+
+                var expected = (double) ctx.Expectation!.Value;
+                var actual = (double) ctx.Subject!.Value;
+                var tolerance = Math.Abs(expected) * 0.02d; // Accept 2％ difference
+                actual.Should().BeApproximately(expected, tolerance);
+            }).WhenTypeIs<long?>());
     }
 }
