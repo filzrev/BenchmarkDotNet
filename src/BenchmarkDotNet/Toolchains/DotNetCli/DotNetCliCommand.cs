@@ -258,7 +258,7 @@ namespace BenchmarkDotNet.Toolchains.DotNetCli
                 return NoMsBuildZombieProcesses;
             }
 
-            return $"{NoMsBuildZombieProcesses} {EnforceOptimizations}";
+            return $"{NoMsBuildZombieProcesses} {EnforceOptimizations} /p:RunAnalyzers=false";
         }
 
         private static string ToRelativePath(this string path, ArtifactsPaths artifactsPaths)
