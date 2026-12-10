@@ -6,7 +6,7 @@ namespace BenchmarkDotNet.IntegrationTests
 {
     internal static class ContinuousIntegration
     {
-        private static bool IsGitHubActions() => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GITHUB_ACTION"));
+        internal static bool IsGitHubActions() => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GITHUB_ACTION"));
 
         internal static bool IsGitHubActionsOnWindows()
             => OsDetector.IsWindows() && IsGitHubActions();
